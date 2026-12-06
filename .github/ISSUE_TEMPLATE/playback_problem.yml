@@ -1,0 +1,60 @@
+name: Playback problem
+description: A video, subtitle, audio track or cast that does not work.
+title: "[Playback] "
+labels: ["bug", "playback", "triage"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - iPhone
+        - iPad
+        - Android
+        - Mac
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Settings, then scroll to the bottom.
+      placeholder: 1.2.4 (618)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is affected?
+      options:
+        - The video does not start or stops
+        - Subtitles
+        - Audio
+        - AirPlay or Chromecast
+        - Picture in Picture
+        - Downloads or offline playback
+        - Watch Together
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you saw and what you expected.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source, title and episode
+      description: Or the file type, if it is your own video. Please do not post stream links.
+  - type: input
+    id: receiver
+    attributes:
+      label: TV or receiver, if you were casting
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or error log
+      description: Settings > Error Log lets you copy recent errors. Check it for anything private before posting.

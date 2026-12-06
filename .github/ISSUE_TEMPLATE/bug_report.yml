@@ -16,6 +16,7 @@ body:
         - iPad
         - Android
         - Mac
+        - Windows
     validations:
       required: true
   - type: input
@@ -23,7 +24,7 @@ body:
     attributes:
       label: App version
       description: Settings, then scroll to the bottom.
-      placeholder: 1.0.0 (280)
+      placeholder: 1.2.4 (618)
     validations:
       required: true
   - type: input
