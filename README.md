@@ -42,7 +42,17 @@ Boundless Player plays what you point it at: the sources you add and your own vi
   </tr>
 </table>
 
-<p align="center"><sub>These screens show the Player 2.0 design, which is not released yet. The version you can download today looks different. Titles and art are invented.</sub></p>
+<p align="center"><sub>These screens show the 2.0 design, out now for Mac, Windows and Android. iPhone and iPad stay on 1.2.4 for now. Titles and art are invented.</sub></p>
+
+### New in 2.0: Mint
+
+For Mac, Windows and Android.
+
+- Ten metal accents, Gold by default, with a matching app icon for each on Android.
+- Dark, True Black and Light themes, or follow the system.
+- English, Spanish, French, Brazilian Portuguese, Indonesian, Turkish and Russian, or the device language.
+- Desktop layouts on Mac and Windows, with a sidebar that folds and resizes.
+- The glass look is gone.
 
 <a name="download"></a>
 <p><img src=".github/assets/readme/heading-download.svg" height="40" alt="Download"></p>
