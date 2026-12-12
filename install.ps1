@@ -847,7 +847,7 @@
       if (-not $Reinstall) {
         $skipText = @('', 'Nothing to download', 'Up to date', 'Nothing to change', 'Already installed')
         for ($i = 1; $i -le 4; $i++) { Set-Stage $i 'done' $skipText[$i] }
-        Set-Stage 5 'done' 'Ready to read'
+        Set-Stage 5 'done' 'Ready to watch'
       }
       $S.Pct = 1.0
       if ($relation -eq 'same') { Set-Status ($App + ' ' + $latestVer + ' is already installed') '' 'ok' }
@@ -1032,7 +1032,7 @@
     }
 
     # 6. done
-    Set-Stage 5 'done' 'Ready to read'
+    Set-Stage 5 'done' 'Ready to watch'
     $S.Pct = 1.0; $S.Right = ''
     if ($Demo) { Set-Status 'Demo complete, nothing was installed' '' 'ok' }
     elseif ($relation -eq 'update') { Set-Status ('Updated to ' + $App + ' ' + $latestVer) '' 'ok' }
