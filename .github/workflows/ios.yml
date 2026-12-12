@@ -1,0 +1,130 @@
+name: iPhone and iPad build
+
+# Builds the Player for iPhone and iPad in Release, unsigned, on GitHub's machines, and keeps it a day as the artifact player-ios-unsigned.
+# Nothing is signed or sent to Apple here, so no key or profile leaves the owner's Mac: scripts/install-iphone-from-ci.sh in the source
+# downloads the artifact, signs it for one phone with the Apple Development identity and installs it.
+# The source is private and is read with PLAYER_SOURCE_TOKEN, a read only token for that one repository. It is never printed.
+# Manual only: Actions, iPhone and iPad build, Run workflow. The Kotlin/Native link wants about 11 GB of memory and a standard runner has
+# 7 GB, so it may be slow or stop for memory: run it again with the runner xcode-27-xlarge (paid).
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Source ref to build, a branch, tag or commit
+        required: true
+      runner:
+        description: Runner label. xcode-27 is free for a public repository, xcode-27-xlarge has twice the memory and is paid.
+        type: choice
+        options:
+          - xcode-27
+          - xcode-27-xlarge
+        default: xcode-27
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+      runner:
+        type: string
+        default: xcode-27
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ inputs.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    timeout-minutes: 150
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@v4
+        with:
+          repository: BoundlessReader/boundless-player-app
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.PLAYER_SOURCE_TOKEN }}
+          persist-credentials: false
+      # The image holds three Xcode versions of 15 GB each; only the default one is used.
+      - name: Free disk on the runner
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /Applications/Xcode_27.0.app /Applications/Xcode_27.0.0.app /Applications/Xcode_27.2.app /Applications/Xcode_27.2.0.app
+          xcrun simctl delete all 2>/dev/null || true
+          df -h / | tail -1
+      - name: Show the machine
+        run: |
+          xcodebuild -version
+          sw_vers
+          sysctl -n hw.memsize | awk '{printf "RAM %.0f GB\n", $1/1073741824}'
+          sysctl -n hw.ncpu
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Cache the Kotlin/Native toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
+      - name: Accept the Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Install xcodegen
+        run: brew install xcodegen
+      # Free disk and swap once a minute, kept in a file that is printed at the end, to learn how close the build comes to the machine's limits.
+      - name: Start the resource sampler
+        run: |
+          cat > "$RUNNER_TEMP/sampler.sh" <<'SAMPLER'
+          #!/bin/bash
+          while true; do
+            echo "$(date +%H:%M:%S) free disk $(df -k / | tail -1 | awk '{printf "%.1f", $4/1048576}') GB, swap $(sysctl -n vm.swapusage | awk '{print "used " $6}')"
+            sleep 60
+          done
+          SAMPLER
+          nohup bash "$RUNNER_TEMP/sampler.sh" > "$RUNNER_TEMP/samples.log" 2>&1 &
+      - name: Build the Release app, unsigned
+        run: |
+          set -euo pipefail
+          cd apple
+          xcodegen generate
+          xcodebuild build \
+            -project BoundlessApple.xcodeproj \
+            -scheme BoundlessiOS \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath ../build-ios \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            -quiet
+      - name: Package the app
+        run: |
+          set -euo pipefail
+          app="$PWD/build-ios/Build/Products/Release-iphoneos/Boundless.app"
+          test -x "$app/Boundless"
+          ls "$app/PlugIns"
+          version="$(defaults read "$app/Info" CFBundleShortVersionString)"
+          build="$(defaults read "$app/Info" CFBundleVersion)"
+          mkdir -p out
+          ditto -c -k --sequesterRsrc --keepParent "$app" "out/boundless-player-ios-$version-$build-unsigned.zip"
+          ls -la out
+          echo "Player $version ($build), $(git rev-parse --short HEAD) of ${{ inputs.ref }}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: player-ios-unsigned
+          path: out/*.zip
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - name: Show how much memory and disk the build used
+        if: always()
+        run: |
+          cat "$RUNNER_TEMP/samples.log" || true
+          df -h / | tail -1
+          sysctl vm.swapusage

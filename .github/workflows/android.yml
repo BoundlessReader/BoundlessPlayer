@@ -1,0 +1,70 @@
+name: Android build
+
+# Builds the Player for Android in Release, unsigned, on GitHub's machines: the Play bundle and the GitHub APK. They are kept a day as the
+# artifact player-android-unsigned. The upload key stays on the owner's Mac: make_apks.sh and sign_aab.sh in ~/Boundless-Release-Scripts sign
+# what this makes. The source is private and is read with PLAYER_SOURCE_TOKEN, a read only token for that one repository. It is never printed.
+# Manual only: Actions, Android build, Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Source ref to build, a branch, tag or commit
+        required: true
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ inputs.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@v4
+        with:
+          repository: BoundlessReader/boundless-player-app
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.PLAYER_SOURCE_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Accept the Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      # The Play bundle is the plain release build, which must not carry the install permission; the GitHub APK is the one that installs its own updates.
+      - name: Build the Play bundle and the GitHub APK, unsigned
+        run: ./gradlew --no-daemon --console=plain :androidApp:bundleRelease :androidApp:assembleReleaseDirect
+      - name: Check what was built
+        run: |
+          set -euo pipefail
+          aab=androidApp/build/outputs/bundle/release/androidApp-release.aab
+          apk=androidApp/build/outputs/apk/releaseDirect/androidApp-releaseDirect-unsigned.apk
+          test -f "$aab"
+          test -f "$apk"
+          manifest=androidApp/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
+          grep -o 'android:versionCode="[0-9]*"' "$manifest" | head -1
+          echo "REQUEST_INSTALL_PACKAGES in the Play manifest: $(grep -c REQUEST_INSTALL_PACKAGES "$manifest" || true)"
+          ls -la "$aab" "$apk"
+          mkdir -p out
+          cp "$aab" "$apk" out/
+          code="$(grep -o 'android:versionCode="[0-9]*"' "$manifest" | head -1 | grep -o '[0-9]*')"
+          echo "Player Android build $code, $(git rev-parse --short HEAD) of ${{ inputs.ref }}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: player-android-unsigned
+          path: out/*
+          retention-days: 1
+          if-no-files-found: error
