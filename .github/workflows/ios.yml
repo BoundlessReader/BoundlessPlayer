@@ -4,29 +4,20 @@ name: iPhone and iPad build
 # Nothing is signed or sent to Apple here, so no key or profile leaves the owner's Mac: scripts/install-iphone-from-ci.sh in the source
 # downloads the artifact, signs it for one phone with the Apple Development identity and installs it.
 # The source is private and is read with PLAYER_SOURCE_TOKEN, a read only token for that one repository. It is never printed.
-# Manual only: Actions, iPhone and iPad build, Run workflow. The Kotlin/Native link wants about 11 GB of memory and a standard runner has
-# 7 GB, so it may be slow or stop for memory: run it again with the runner xcode-27-xlarge (paid).
+# Manual only: Actions, iPhone and iPad build, Run workflow. It runs on xcode-27, a standard runner that costs nothing for a public repository.
+# Never switch it to a larger runner (xcode-27-xlarge and the like): those are billed even on a public repository. The Kotlin/Native link
+# wants about 11 GB of memory and a standard runner has 7 GB, so it may be slow; the job is allowed 2.5 hours.
 on:
   workflow_dispatch:
     inputs:
       ref:
         description: Source ref to build, a branch, tag or commit
         required: true
-      runner:
-        description: Runner label. xcode-27 is free for a public repository, xcode-27-xlarge has twice the memory and is paid.
-        type: choice
-        options:
-          - xcode-27
-          - xcode-27-xlarge
-        default: xcode-27
   workflow_call:
     inputs:
       ref:
         type: string
         required: true
-      runner:
-        type: string
-        default: xcode-27
 
 permissions:
   contents: read
@@ -37,7 +28,7 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    runs-on: xcode-27
     timeout-minutes: 150
     steps:
       - name: Check out the source

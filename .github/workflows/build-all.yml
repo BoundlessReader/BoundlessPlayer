@@ -2,19 +2,13 @@ name: Build all
 
 # Runs the Android, iPhone and iPad, and Mac builds of one source ref side by side. Each makes its own unsigned artifact (see its workflow);
 # the Windows installer has its own workflow because it attaches to a release. Manual only: Actions, Build all, Run workflow.
+# Everything here runs on standard runners, which cost nothing for a public repository; never give any of these builds a larger runner.
 on:
   workflow_dispatch:
     inputs:
       ref:
         description: Source ref to build, a branch, tag or commit
         required: true
-      runner:
-        description: Runner label of the iPhone, iPad and Mac builds. xcode-27 is free, xcode-27-xlarge has twice the memory and is paid.
-        type: choice
-        options:
-          - xcode-27
-          - xcode-27-xlarge
-        default: xcode-27
 
 permissions:
   contents: read
@@ -29,11 +23,9 @@ jobs:
     uses: ./.github/workflows/ios.yml
     with:
       ref: ${{ inputs.ref }}
-      runner: ${{ inputs.runner }}
     secrets: inherit
   mac:
     uses: ./.github/workflows/mac.yml
     with:
       ref: ${{ inputs.ref }}
-      runner: ${{ inputs.runner }}
     secrets: inherit
