@@ -21,7 +21,7 @@
   $ProgressPreference = 'SilentlyContinue'
   try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 
-  $InstallerVersion = '2.0.0'
+  $InstallerVersion = '2.1.0'
   $Repo = 'BoundlessReader/BoundlessPlayer'
   $DiscordUrl = 'https://discord.gg/BDbk4AYV72'
   $Demo = $env:BOUNDLESS_DEMO -eq '1'
@@ -94,12 +94,12 @@
     BL = Ch $(if ($rich) { 0x2570 } else { 0x2514 }); BR = Ch $(if ($rich) { 0x256F } else { 0x2518 })
     H = Ch 0x2500; V = Ch 0x2502
     Check = Ch $(if ($rich) { 0x2713 } else { 0x221A }); Cross = $(if ($rich) { Ch 0x2717 } else { 'x' })
+    Heavy = Ch 0x2501
     Pend = $(if ($rich) { Ch 0x25CB } else { '.' })
     Spin = $(if ($rich) { @((Ch 0x25D0), (Ch 0x25D3), (Ch 0x25D1), (Ch 0x25D2)) } else { @('|', '/', '-', '\') })
     Arrow = 'to'
   }
   $HB = @(' ', (Ch 0x2580), (Ch 0x2584), (Ch 0x2588))
-  $WaveH = @((Ch 0x2581), (Ch 0x2582), (Ch 0x2583), (Ch 0x2584), (Ch 0x2585), (Ch 0x2586), (Ch 0x2587), (Ch 0x2588))
   $Full = Ch 0x2588; $Track = Ch 0x2591
 
   function Fg([int]$r, [int]$g, [int]$b) { "$E[38;2;$r;$g;${b}m" }
@@ -117,37 +117,50 @@
     $out
   }
   $RS = "$E[0m"
-  $cDim = Fg 168 135 120; $cTxt = Fg 255 238 225; $cLav = Fg 255 160 100; $cCy = Fg 255 201 63
-  $cErr = Fg 255 120 130; $cOk = Fg 120 230 170; $pillBg = Bg 62 30 16; $pillFg = Fg 255 226 200
-  $selBg = Bg 150 60 20; $white = Fg 255 255 255; $bold = "$E[1m"
-  $AUR = 72; $WMN = 48
+  # Mint: bone, body, dim, gold, a grey for hairline rules, ink for text on gold
+  $cDim = Fg 141 138 130; $cTxt = Fg 236 231 219; $cBody = Fg 183 179 169; $cGold = Fg 217 178 90; $cGoldDim = Fg 140 114 58
+  $cRule = Fg 58 57 53; $cInk = Fg 11 11 12; $cErr = Fg 226 115 90; $cOk = $cGold
+  $selBg = Bg 217 178 90; $bold = "$E[1m"
+  # The screen is painted in the ink of the Mint look instead of the colour of the console (Windows PowerShell is navy), so every reset
+  # goes back to the ink and not to the console.
+  $bgInk = Bg 11 11 12
+  if ($S.Mode -eq 'ui') { $RS = $RS + $bgInk }
   if ($S.Mode -eq 'ui') {
-    $gAur = New-Gradient @(@(214, 40, 40), @(255, 107, 26), @(255, 160, 60), @(255, 201, 63), @(255, 107, 26), @(214, 40, 40)) $AUR
-    $gWm = New-Gradient @(@(255, 255, 255), @(255, 236, 215), @(255, 160, 90), @(255, 201, 63)) $WMN
-    $gTag = New-Gradient @(@(255, 160, 100), @(255, 201, 63)) 11
-    $gBrd = New-Gradient @(@(214, 40, 40), @(255, 107, 26), @(255, 201, 63)) 72
+    $goldStops = @(@(243, 216, 145), @(217, 178, 90), @(168, 130, 58))
+    $gMk = New-Gradient $goldStops 8
+    $gWm = New-Gradient $goldStops 4
+    $gWc = New-Gradient $goldStops 6
   }
 
-  # The mark of the Player icon (two bars and the play triangle) as rows of half block codes: 0 empty, 1 upper half, 2 lower half, 3 full.
-  $MarkW = 22
-  $MarkRows = @(
-    '0222002220033200000000', '0333033330033332000000',
-    '0333033330033333332000', '0333033330033333333320',
-    '0333033330033333333310', '0333033330033333331000',
-    '0333033330033331000000', '0111001110033100000000')
+  # The P mark: 16 x 16 pixels, drawn two pixel rows per text row with half blocks.
+  $MarkPx = @(
+    '############....', '##############..', '####......#####.', '####.......####.',
+    '####.......####.', '####.......####.', '####......#####.', '##############..',
+    '#############...', '####............', '####............', '####............',
+    '####............', '####............', '####............', '####............')
+  $MarkRows = @()
   $Glyph = @{
-    P = '####.|#...#|#...#|####.|#....|#....|#....'; l = '##.|.#.|.#.|.#.|.#.|.#.|.##'
-    a = '.....|.....|.###.|....#|.####|#...#|.####'; y = '.....|.....|#...#|#...#|#...#|.####|....#|.###.'
-    e = '.....|.....|.###.|#...#|#####|#....|.####'; r = '.....|.....|#.##.|##..#|#....|#....|#....'
+    P = '####.|#...#|#...#|####.|#....|#....|#....'; L = '#....|#....|#....|#....|#....|#....|#####'
+    A = '.###.|#...#|#...#|#####|#...#|#...#|#...#'; Y = '#...#|#...#|.#.#.|..#..|..#..|..#..|..#..'
+    E = '#####|#....|#....|####.|#....|#....|#####'; R = '####.|#...#|#...#|####.|#.#..|#..#.|#...#'
   }
   $WordRows = $null
   if ($S.Mode -eq 'ui') {
-    $word = 'Player'
+    for ($q = 0; $q -lt 8; $q++) {
+      $line = New-Object Text.StringBuilder
+      for ($x = 0; $x -lt 16; $x++) {
+        $t = if ($MarkPx[2 * $q][$x] -eq '#') { 1 } else { 0 }
+        $b = if ($MarkPx[2 * $q + 1][$x] -eq '#') { 2 } else { 0 }
+        [void]$line.Append($HB[$t + $b])
+      }
+      $MarkRows += $line.ToString()
+    }
+    $word = 'PLAYER'
     $px = @('', '', '', '', '', '', '', '')
     for ($i = 0; $i -lt $word.Length; $i++) {
       $parts = $Glyph[[string]$word[$i]].Split('|')
       for ($r = 0; $r -lt 8; $r++) {
-        $seg = if ($r -lt $parts.Count) { $parts[$r] } else { '.' * $parts[0].Length }
+        $seg = if ($r -lt 7) { $parts[$r] } else { '.' * $parts[0].Length }
         $px[$r] += $seg + $(if ($i -lt $word.Length - 1) { '.' } else { '' })
       }
     }
@@ -164,8 +177,8 @@
   }
 
   $IW = if ($S.Tier -eq 'compact') { 48 } else { 62 }
-  $Tag1 = 'Movies, series and anime, '
-  $Tag2 = 'one player.'
+  # The product name on the screen: the short window has 48 columns, where "Boundless Player" cuts a status line short.
+  $App = if ($S.Tier -eq 'compact') { 'Player' } else { 'Boundless Player' }
 
   function Trim-To([string]$s, [int]$n) { if ($s.Length -le $n) { $s } elseif ($n -gt 1) { $s.Substring(0, $n - 1) + '~' } else { '' } }
 
@@ -177,37 +190,41 @@
     $T = $S.T
     $w = $IW
     try { $cols = $Host.UI.RawUI.WindowSize.Width } catch { $cols = 80 }
-    $margin = [Math]::Max(0, [int](($cols - ($w + 2)) / 2))
+    $margin = [Math]::Max(0, [int](($cols - $w) / 2))
     $pad = ' ' * $margin
     $out = New-Object Text.StringBuilder
     [void]$out.Append("$E[H")
-    $shift = if ($S.Anim) { $T * 2 } else { 0 }
-    $bi = { param($i) $gBrd[(($i + $shift) % 72 + 72) % 72] }
 
     function EmitRow($row) {
-      [void]$out.Append($pad).Append((& $bi 0)).Append($G.V).Append($RS)
-      [void]$out.Append($row.s.ToString()).Append($RS)
-      $fill = $w - $row.n
-      if ($fill -gt 0) { [void]$out.Append(' ' * $fill) }
-      [void]$out.Append((& $bi 40)).Append($G.V).Append($RS).Append("$E[K`n")
+      [void]$out.Append($pad).Append($row.s.ToString()).Append($RS).Append("$E[K`n")
     }
     function Blank { EmitRow (New-Row) }
     function Center($row, [int]$len) { $row.s.Append(' ' * [Math]::Max(0, [int](($w - $len) / 2))) | Out-Null; $row.n += [Math]::Max(0, [int](($w - $len) / 2)) }
+    # A hairline rule; with a label it is a small caps eyebrow in the middle of the rule.
+    function Hair([string]$label) {
+      $row = New-Row
+      if ($label) {
+        $lab = ' ' + (($label.ToCharArray()) -join ' ') + ' '
+        $side = [Math]::Max(0, [int](($w - $lab.Length) / 2))
+        Put $row $cRule ([string]$G.H * $side)
+        Put $row $cDim $lab
+        Put $row $cRule ([string]$G.H * [Math]::Max(0, $w - $side - $lab.Length))
+      } else {
+        Put $row $cRule ([string]$G.H * $w)
+      }
+      EmitRow $row
+    }
 
-    $top = New-Object Text.StringBuilder
-    [void]$top.Append($pad).Append((& $bi 0)).Append($G.TL)
-    for ($i = 0; $i -lt $w; $i++) { [void]$top.Append((& $bi $i)).Append($G.H) }
-    [void]$top.Append((& $bi 60)).Append($G.TR).Append($RS).Append("$E[K`n")
-    [void]$out.Append($top.ToString())
-
+    Hair ''
     Blank
     if ($S.Tier -eq 'full') {
-      foreach ($mr in $MarkRows) {
+      for ($q = 0; $q -lt $MarkRows.Count; $q++) {
         $row = New-Row
-        Center $row $MarkW
-        for ($x = 0; $x -lt $MarkW; $x++) {
-          $v = [int]([string]$mr[$x])
-          if ($v -eq 0) { Put $row '' ' ' } else { Put $row $gAur[(($x * 2 + $shift) % $AUR + $AUR) % $AUR] $HB[$v] }
+        $len = $MarkRows[$q].Length
+        Center $row $len
+        for ($x = 0; $x -lt $len; $x++) {
+          $c = $MarkRows[$q][$x]
+          if ($c -eq ' ') { Put $row '' ' ' } else { Put $row $gMk[$q] ([string]$c) }
         }
         EmitRow $row
       }
@@ -220,43 +237,34 @@
         Center $row $len
         for ($x = 0; $x -lt $len; $x++) {
           $c = $WordRows[$k][$x]
-          if ($c -eq ' ') { Put $row '' ' ' } else { Put $row $gWm[[Math]::Min($WMN - 1, [int]($x * $WMN / $len))] ([string]$c) }
+          if ($c -eq ' ') { Put $row '' ' ' } else { Put $row $gWm[$k] ([string]$c) }
         }
         EmitRow $row
       }
       Blank
-      $row = New-Row
-      Center $row 37
-      Put $row $cTxt $Tag1
-      for ($i = 0; $i -lt $Tag2.Length; $i++) { Put $row $gTag[$i] ([string]$Tag2[$i]) }
-      EmitRow $row
-      Blank
-      $row = New-Row
-      Center $row 28
-      Put $row ($pillBg + $pillFg + $bold) ' SYNC '; Put $row $RS '  '
-      Put $row ($pillBg + $pillFg + $bold) ' OFFLINE '; Put $row $RS '  '
-      Put $row ($pillBg + $pillFg + $bold) ' STREAKS '
-      EmitRow $row
+      Hair 'INSTALLER'
       Blank
     } else {
       $row = New-Row
-      Center $row 16
-      for ($i = 0; $i -lt 16; $i++) { Put $row $gWm[$i * 3] ([string]'Boundless Player'[$i]) }
+      Center $row 11
+      for ($i = 0; $i -lt 6; $i++) {
+        Put $row $gWc[$i] ([string]'PLAYER'[$i])
+        if ($i -lt 5) { Put $row '' ' ' }
+      }
       EmitRow $row
       Blank
     }
 
-    $nameW = 20
+    $nameW = 18
     $detW = $w - 3 - 3 - $nameW - 2 - 1
     for ($i = 0; $i -lt 6; $i++) {
       $row = New-Row
       Put $row '' '   '
       switch ($S.Stage[$i]) {
-        'done' { Put $row $cCy $G.Check; $nc = $cLav; $bd = '' }
+        'done' { Put $row $cGold $G.Check; $nc = $cBody; $bd = '' }
         'active' {
-          $idx = (($T * 3 + $i * 5) % $AUR)
-          $sp = if ($S.Anim) { $G.Spin[[int]($T / 2) % 4] } else { $G.Spin[0] }
-          Put $row $gAur[$idx] $sp; $nc = $cTxt; $bd = $bold
+          $sp = if ($S.Anim) { $G.Spin[[int]($T / 3) % 4] } else { $G.Spin[0] }
+          Put $row $cGold $sp; $nc = $cTxt; $bd = $bold
         }
         'error' { Put $row $cErr $G.Cross; $nc = $cErr; $bd = '' }
         default { Put $row $cDim $G.Pend; $nc = $cDim; $bd = '' }
@@ -282,27 +290,26 @@
     Put $row '' '   '
     EmitRow $row
 
+    # The progress line: gold on a dim track.
     $row = New-Row
     Put $row '' '   '
     $bw = $w - 6
     $p = $S.Pct
     $filled = if ($p -ge 0) { [int]($bw * $p) } else { 0 }
+    $fillCh = if ($rich) { [string]$G.Heavy } else { $Full }
+    $trackCh = if ($rich) { [string]$G.H } else { $Track }
+    $trackCol = if ($rich) { $cRule } else { $cDim }
     for ($i = 0; $i -lt $bw; $i++) {
       if ($p -ge 0 -and $i -lt $filled) {
-        $col = $gAur[(($i * 2 + $T * 3) % $AUR + $AUR) % $AUR]
-        if ($rich) {
-          $hi = [int][Math]::Round(3.5 + 3.4 * [Math]::Sin($i * 0.45 - $(if ($S.Anim) { $T * 0.35 } else { 0 })))
-          Put $row $col $WaveH[[Math]::Max(0, [Math]::Min(7, $hi))]
-        } else { Put $row $col $Full }
+        Put $row $cGold $fillCh
       } elseif ($p -lt 0) {
-        $pos = if ($S.Anim) { ($T * 1.1) % ($bw + 16) - 8 } else { $bw / 2 }
+        $pos = if ($S.Anim) { ($T * 0.8) % ($bw + 16) - 8 } else { $bw / 2 }
         $d = [Math]::Abs($i - $pos)
-        if ($d -lt 7) {
-          $col = $gAur[(($i * 2 + $T * 3) % $AUR + $AUR) % $AUR]
-          if ($rich) { Put $row $col $WaveH[[Math]::Max(0, [Math]::Min(7, 7 - [int]$d))] } else { Put $row $col $Full }
-        } else { Put $row $cDim $(if ($rich) { $WaveH[0] } else { $Track }) }
+        if ($d -lt 3) { Put $row $cGold $fillCh }
+        elseif ($d -lt 6) { Put $row $cGoldDim $fillCh }
+        else { Put $row $trackCol $trackCh }
       } else {
-        Put $row $cDim $(if ($rich) { $WaveH[0] } else { $Track })
+        Put $row $trackCol $trackCh
       }
     }
     Put $row '' '   '
@@ -317,27 +324,23 @@
           $used = 0
           for ($m = 0; $m -lt $S.Menu.Count; $m++) {
             $label = ' [' + $S.Menu[$m].k + '] ' + $S.Menu[$m].t + ' '
-            if ($used + $label.Length + 1 -gt $w - 6) { break }
-            if ($m -eq $S.Sel) { Put $row ($selBg + $white + $bold) $label } else { Put $row $cLav $label }
+            if ($used + $label.Length + 1 -gt $w - 4) { break }
+            if ($m -eq $S.Sel) { Put $row ($selBg + $cInk + $bold) $label } else { Put $row $cBody $label }
             Put $row $RS ' '
             $used += $label.Length + 1
           }
         }
       } else {
         $ft = Trim-To $S.Foot[$i] ($w - 6)
-        $fc = if ($i -eq 0) { $cLav } else { $cDim }
+        $fc = if ($i -eq 0) { $cBody } else { $cDim }
         if ($S.StatusKind -eq 'err') { $fc = $cTxt }
         Put $row $fc $ft
       }
       EmitRow $row
     }
     Blank
-
-    $bot = New-Object Text.StringBuilder
-    [void]$bot.Append($pad).Append((& $bi 0)).Append($G.BL)
-    for ($i = 0; $i -lt $w; $i++) { [void]$bot.Append((& $bi $i)).Append($G.H) }
-    [void]$bot.Append((& $bi 60)).Append($G.BR).Append($RS).Append("$E[K`n$E[J")
-    [void]$out.Append($bot.ToString())
+    Hair ''
+    [void]$out.Append("$E[J")
     [Console]::Out.Write($out.ToString())
   }
 
@@ -349,11 +352,11 @@
 
   function Ui-Begin {
     if ($S.Mode -ne 'ui') { return }
-    [Console]::Out.Write("$E[?1049h$E[?25l$E[2J$E[H")
+    [Console]::Out.Write("$E[?1049h$E[?25l$bgInk$E[2J$E[H")
     $S.InAlt = $true
   }
   function Ui-End {
-    if ($S.InAlt) { [Console]::Out.Write("$E[?25h$E[?1049l"); $S.InAlt = $false }
+    if ($S.InAlt) { [Console]::Out.Write("$E[0m$E[?25h$E[?1049l"); $S.InAlt = $false }
     if ($savedMode -ne $null) { try { [void][BoundlessPlayer.VtInstaller]::SetConsoleMode([BoundlessPlayer.VtInstaller]::GetStdHandle(-11), $savedMode) } catch {} }
   }
 
@@ -373,7 +376,7 @@
     if ($detail -or $state -eq 'active' -or $state -eq 'error') { $S.Detail[$i] = $detail }
     Log ("stage {0} {1} {2}: {3}" -f $i, $StageName[$i], $state, $detail)
     if ($S.Mode -eq 'plain') {
-      if ($state -eq 'active') { Say ('[{0}/6] {1}...' -f ($i + 1), $StageName[$i]) }
+      if ($state -eq 'active') { Say ('[{0}/{1}] {2}...' -f ($i + 1), ($StageName.Count - 1), $StageName[$i]) }
       elseif ($state -eq 'done' -and $detail) { Say ('      ' + $detail) }
     }
   }
@@ -730,7 +733,7 @@
   }
 
   # ---- the run --------------------------------------------------------------------------------------
-  Log ('Boundless Player installer ' + $InstallerVersion + ' on ' + [Environment]::OSVersion.VersionString + ', PowerShell ' + $PSVersionTable.PSVersion + ', mode ' + $S.Mode + '/' + $S.Tier + ', demo ' + $Demo)
+  Log ('Boundless Player installer ' + $InstallerVersion + ' on ' + [Environment]::OSVersion.VersionString + ', PowerShell ' + $PSVersionTable.PSVersion + ', mode ' + $S.Mode + '/' + $S.Tier + ', glyphs ' + $(if ($rich) { 'round' } else { 'plain' }) + ', demo ' + $Demo)
   Log ('install dir ' + $InstallDir + ', data dir ' + $DataDir)
   Log ('terminal: vt ' + $vtOk + ', host ' + $Host.Name + ', size ' + $cols + 'x' + $rows + ', NO_COLOR ' + [bool]$env:NO_COLOR + ', plain env ' + $env:BOUNDLESS_PLAIN + ', output redirected ' + [Console]::IsOutputRedirected)
   try {
@@ -750,10 +753,10 @@
     if ($Demo) {
       $until = $S.T + 40
       Wait-Until { $S.T -ge $until } $null
-      $latestVer = '1.0.5'; $tag = 'v1.0.5'; $latestBuild = 337
-      $Inst = @{ Found = $true; Version = '1.0.304'; Build = 304; Code = $null; Dir = $InstallDir; Legacy = $false; Exe = Join-Path $InstallDir 'Boundless Player.exe' }
-      $buildToTag[304] = '1.0.1'
-      $asset = @{ name = 'boundless-player-v1.0.5-windows-x64.msi'; size = 197486682; browser_download_url = ''; digest = $null }
+      $latestVer = '2.1.1'; $tag = 'v2.1.1'; $latestBuild = 796
+      $Inst = @{ Found = $true; Version = '2.0.744'; Build = 744; Code = $null; Dir = $InstallDir; Legacy = $false; Exe = Join-Path $InstallDir 'Boundless Player.exe' }
+      $buildToTag[744] = '2.0.1'
+      $asset = @{ name = 'boundless-player-v2.1.1-windows-x64.msi'; size = 201221422; browser_download_url = ''; digest = $null }
     } elseif ($LocalMsi) {
       $latestVer = 'local'; $tag = 'vlocal'
       $asset = @{ name = (Split-Path $LocalMsi -Leaf); size = (Get-Item -LiteralPath $LocalMsi).Length; browser_download_url = ''; digest = $null }
@@ -781,8 +784,8 @@
       if (-not $asset) { Fail 0 'This release has no Windows download yet.' @('Try again later, or ask in the Discord.') }
       $tag = [string]$rel.tag_name
       $latestVer = $tag -replace '^(release-)?v', ''
-      if ($tag -notmatch '^[0-9A-Za-z._-]+$') { Fail 0 'GitHub sent a release this installer does not understand.' @($tag) }
-      if ($asset.browser_download_url -notlike "https://github.com/$Repo/releases/download/*") { Fail 0 'The release points somewhere unexpected, so nothing was downloaded.' @([string]$asset.browser_download_url) }
+      if ($tag -notmatch '^[0-9A-Za-z._-]+$') { Fail 0 'GitHub sent a release this installer cannot read.' @($tag) }
+      if ($asset.browser_download_url -notlike "https://github.com/$Repo/releases/download/*") { Fail 0 'The release points somewhere unexpected.' @('Nothing was downloaded.', [string]$asset.browser_download_url) }
       $sumsAsset = $rel.assets | Where-Object { $_.name -eq 'SHA256SUMS-windows.txt' } | Select-Object -First 1
       if (-not $sumsAsset) { $sumsAsset = $rel.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1 }
     }
@@ -790,12 +793,12 @@
     $req = Test-Requirements
     Log ('requirements: ' + (Summarize-Requirements $req))
     $S.Note0 = ''
-    if ($req.WinBuild -lt 17763) { Fail 0 'Boundless Player needs Windows 10 version 1809 or later.' @('Update Windows, then run the installer again.') }
-    if (Test-ArmWithoutX64 $req.WinBuild) { Fail 0 'Boundless Player needs Windows 11 on this PC.' @('Windows 10 on ARM cannot run 64 bit programs. Update to Windows 11, then run the installer again.') }
-    if ($req.FreeGb -ge 0 -and $req.FreeGb -lt 1.5) { Fail 0 'There is not enough free disk space.' @(('{0} GB is free on the install drive and 1.5 GB is needed.' -f $req.FreeGb)) }
+    if ($req.WinBuild -lt 17763) { Fail 0 'Boundless Player needs Windows 10 or later (1809).' @('Update Windows, then run the installer again.') }
+    if (Test-ArmWithoutX64 $req.WinBuild) { Fail 0 'Boundless Player needs Windows 11 on this PC.' @('Windows 10 on ARM cannot run 64 bit programs.', 'Update to Windows 11, then run the installer again.') }
+    if ($req.FreeGb -ge 0 -and $req.FreeGb -lt 1.5) { Fail 0 'There is not enough free disk space.' @(('{0} GB is free on the install drive, 1.5 GB is needed.' -f $req.FreeGb)) }
     if ($env:BOUNDLESS_VC_FORCE -eq '1') { $req.VcOk = $false }
     if (-not $req.VcOk -and ($env:BOUNDLESS_CHECK_ONLY -ne '1' -or $env:BOUNDLESS_VC_FORCE -eq '1')) {
-      Set-Status 'Installing the Visual C++ runtime that Boundless Player needs' '' 'txt'
+      Set-Status 'Installing the Visual C++ runtime the app needs' '' 'txt'
       $S.Detail[0] = 'Microsoft Visual C++ runtime'
       if ($Demo) { for ($i = 0; $i -lt 30; $i++) { Frame } }
       else {
@@ -831,7 +834,7 @@
       else { $relation = 'update' }
     }
     if ($relation -eq 'update') { Set-Stage 0 'done' ($instLabel + '  ' + $G.Arrow + '  ' + $latestVer) }
-    else { Set-Stage 0 'done' ('Boundless Player ' + $latestVer) }
+    else { Set-Stage 0 'done' ($App + ' ' + $latestVer) }
 
     if ($env:BOUNDLESS_CHECK_ONLY -eq '1') {
       $S.Result = 'checked'
@@ -847,12 +850,12 @@
         Set-Stage 5 'done' 'Ready to read'
       }
       $S.Pct = 1.0
-      if ($relation -eq 'same') { Set-Status ('Boundless Player ' + $latestVer + ' is already installed') '' 'ok' }
+      if ($relation -eq 'same') { Set-Status ($App + ' ' + $latestVer + ' is already installed') '' 'ok' }
       else { Set-Status ('You have a newer build (' + $instLabel + ') than the latest release (' + $latestVer + ')') '' 'ok' }
       $S.Foot = @('Reinstall repairs the app and keeps your library.', ('Log: ' + $LogFile), '')
       if ($env:BOUNDLESS_REINSTALL -eq '1') { $Reinstall = $true }
       if ($S.Mode -eq 'plain' -and -not $Reinstall) { Say ('Boundless Player ' + $instLabel + ' is installed, the latest release is ' + $latestVer + '. Nothing to do.'); $S.Result = 'same'; return }
-      $items = @(@{ k = 'L'; t = 'Launch Boundless Player' }, @{ k = 'R'; t = 'Reinstall' }, @{ k = 'N'; t = "What's new" }, @{ k = 'Q'; t = 'Quit' })
+      $items = @(@{ k = 'L'; t = 'Launch' }, @{ k = 'R'; t = 'Reinstall' }, @{ k = 'N'; t = "What's new" }, @{ k = 'Q'; t = 'Quit' })
       while (-not $Reinstall) {
         $c = Show-Menu $items
         if ($c -eq 'L') { if (-not $Demo) { try { Start-Process $Inst.Exe -WorkingDirectory $Inst.Dir } catch {} }; break }
@@ -872,7 +875,7 @@
     try {
       $total = [double]$asset.size
       Set-Stage 1 'active' 'starting'
-      Set-Status ('Downloading Boundless Player ' + $latestVer) '0%' 'txt'
+      Set-Status ('Downloading ' + $App + ' ' + $latestVer) '0%' 'txt'
       $S.Pct = 0.0
       if ($Demo) {
         $t0 = $S.T; $span = 90
@@ -952,7 +955,7 @@
 
       # 4. close and back up
       Set-Stage 3 'active' 'checking'
-      Set-Status 'Closing Boundless Player and saving your library' '' 'txt'
+      Set-Status ('Closing ' + $App + ' and saving your library') '' 'txt'
       $S.Pct = -1.0
       $detail = ''
       if ($Demo) {
@@ -972,12 +975,12 @@
 
       # 5. install
       Set-Stage 4 'active' 'starting'
-      Set-Status ('Installing Boundless Player ' + $latestVer) '' 'txt'
+      Set-Status ('Installing ' + $App + ' ' + $latestVer) '' 'txt'
       $S.Pct = -1.0
       if ($Demo) {
         $until = $S.T + 70
         Wait-Until { $S.T -ge $until } $null
-        if ($env:BOUNDLESS_DEMO_FAIL -eq '1') { Fail 4 'The installer could not finish.' @('Windows Installer hit a fatal error (1603).', 'Close Boundless Player and the installer window, then retry.') }
+        if ($env:BOUNDLESS_DEMO_FAIL -eq '1') { Fail 4 'The installer could not finish.' @('Windows Installer hit a fatal error (1603).', 'Close Boundless Player and the installer, then retry.') }
       } else {
         $msiLog = Join-Path ([IO.Path]::GetTempPath()) ('BoundlessPlayer-msi-' + $Stamp + '.log')
         $installArgs = '/i "' + $msi + '" /qn /norestart INSTALLDIR="' + $InstallDir + '" /l*v "' + $msiLog + '"'
@@ -1014,16 +1017,16 @@
           if ($code -ne 0 -and $code -ne 3010 -and $code -ne 1641) {
             $why = Get-MsiProblem $msiLog2
             $lines = @((Explain-Code $code)) + @($why)
-            if ($code -eq 1603 -or $code -eq 1925) { $lines += 'Close Boundless Player and the installer window, then retry.' }
+            if ($code -eq 1603 -or $code -eq 1925) { $lines += 'Close Boundless Player and the installer, then retry.' }
             $lines = $lines | Select-Object -First 2
             Fail 4 'The installer could not finish.' $lines
           }
         }
         $newExe = Join-Path $InstallDir 'Boundless Player.exe'
-        if (-not (Test-Path -LiteralPath $newExe)) { Fail 4 'The install finished but Boundless Player.exe is missing.' @('See the log: ' + $LogFile) }
+        if (-not (Test-Path -LiteralPath $newExe)) { Fail 4 'Boundless Player.exe is missing after the install.' @('See the log: ' + $LogFile) }
         Log ('installed ' + (Get-Item -LiteralPath $newExe).VersionInfo.ProductVersion)
       }
-      Set-Stage 4 'done' (Short-Path $InstallDir)
+      Set-Stage 4 'done' $(if ($S.Tier -eq 'compact') { Split-Path -Leaf $InstallDir } else { Short-Path $InstallDir })
     } finally {
       if ($tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
     }
@@ -1032,9 +1035,9 @@
     Set-Stage 5 'done' 'Ready to read'
     $S.Pct = 1.0; $S.Right = ''
     if ($Demo) { Set-Status 'Demo complete, nothing was installed' '' 'ok' }
-    elseif ($relation -eq 'update') { Set-Status ('Updated to Boundless Player ' + $latestVer) '' 'ok' }
-    else { Set-Status ('Boundless Player ' + $latestVer + ' is installed') '' 'ok' }
-    $S.Foot = @('Open Boundless Player from the Start menu or the button below.', 'Your library and settings live in %LOCALAPPDATA%\Boundless Player.', ('Log: ' + $LogFile))
+    elseif ($relation -eq 'update') { Set-Status ('Updated to ' + $App + ' ' + $latestVer) '' 'ok' }
+    else { Set-Status ($App + ' ' + $latestVer + ' is installed') '' 'ok' }
+    $S.Foot = $(if ($S.Tier -eq 'compact') { @('Open it from the Start menu or below.', 'Library: %LOCALAPPDATA%\Boundless Player', ('Log: ' + $LogFile)) } else { @('Open the app from the Start menu or the button below.', 'Library and settings: %LOCALAPPDATA%\Boundless Player', ('Log: ' + $LogFile)) })
     if ($S.Note0) {
       $nl = @(Wrap-Text $S.Note0 ($IW - 6))
       $S.Foot = @($nl[0], $(if ($nl.Count -gt 1) { $nl[1] } else { '' }), ('Log: ' + $LogFile))
@@ -1049,7 +1052,7 @@
       }
       return
     }
-    $items = @(@{ k = 'L'; t = 'Launch Boundless Player' }, @{ k = 'N'; t = "What's new" }, @{ k = 'D'; t = 'Discord' }, @{ k = 'Q'; t = 'Quit' })
+    $items = @(@{ k = 'L'; t = 'Launch' }, @{ k = 'N'; t = "What's new" }, @{ k = 'D'; t = 'Discord' }, @{ k = 'Q'; t = 'Quit' })
     if ($S.NoKeys) { for ($i = 0; $i -lt 10; $i++) { Frame }; return }
     while ($true) {
       $c = Show-Menu $items
