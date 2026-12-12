@@ -61,7 +61,7 @@ For Mac, Windows and Android.
 | --- | --- |
 | **iPhone and iPad** | [App Store](https://apps.apple.com/app/id6834789063), for iOS and iPadOS 17 or later |
 | **Mac** | The DMG from [the latest release](https://github.com/BoundlessReader/BoundlessPlayer/releases/latest). Signed and notarized by Apple, for Apple silicon (M1 or newer) and macOS 14 or later. It updates itself |
-| **Windows** | The `-windows-x64-setup.exe` from [the latest release](https://github.com/BoundlessReader/BoundlessPlayer/releases/latest), for Windows 10 (version 1809 or later) or Windows 11, 64 bit. It installs for your user, with no administrator rights. It is not code signed yet, so SmartScreen may warn the first time: choose More info, then Run anyway. The `.msi` next to it is the same installer for IT and the command line |
+| **Windows** | The `-windows-x64-setup.exe` from [the latest release](https://github.com/BoundlessReader/BoundlessPlayer/releases/latest), for Windows 10 (version 1809 or later) or Windows 11, 64 bit. It is a small setup that downloads and checks the installer, and installs for your user, with no administrator rights. It is not code signed yet, so SmartScreen may warn the first time: choose More info, then Run anyway. The `.msi` next to it is the same installer, for a PC without internet, IT and the command line |
 | **Android** | The APK from [the latest release](https://github.com/BoundlessReader/BoundlessPlayer/releases/latest), for Android 8.0 or later. `arm64` suits most phones, `universal` works on any |
 
 Updating from an earlier version keeps your library, progress and settings. Each release lists checksums in `SHA256SUMS.txt`.
