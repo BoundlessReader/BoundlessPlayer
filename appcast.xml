@@ -8,6 +8,19 @@
     <description>Boundless Player release history.</description>
     <language>en</language>
     <item>
+      <title>Version 2.1.5</title>
+      <sparkle:version>814</sparkle:version>
+      <sparkle:shortVersionString>2.1.5</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <pubDate>Thu, 31 Dec 2026 04:46:12 +0000</pubDate>
+      <enclosure
+        url="https://github.com/BoundlessReader/BoundlessPlayer/releases/download/v2.1.5/boundless-player-v2.1.5-macos.dmg"
+        sparkle:edSignature="lq453F13a3EuuV+VGqnqh4rXLloUdnKF/OSp6S3tR+oSBHnDujZeDp2z4BIcYsIa0rHzXbzBP5ZLQBhKuKJEDQ=="
+        length="43252540"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 2.1.1</title>
       <sparkle:version>796</sparkle:version>
       <sparkle:shortVersionString>2.1.1</sparkle:shortVersionString>
